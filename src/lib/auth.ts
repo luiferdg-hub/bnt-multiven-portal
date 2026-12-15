@@ -16,9 +16,23 @@ function authOptions() {
       cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
     trustedOrigins: (request?: Request) => {
-      const host = request?.headers.get("x-forwarded-host") || request?.headers.get("host");
-      const proto = request?.headers.get("x-forwarded-proto") || (host?.startsWith("localhost") || host?.startsWith("127.") ? "http" : "https");
-      return [host ? `${proto}://${host}` : "http://127.0.0.1:3001", "http://127.0.0.1:3001", "http://localhost:3000"];
+      const origins = [
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
+        "http://localhost:3000",
+        "http://localhost:3001",
+      ];
+      if (!request) return origins;
+      const site = (request.headers.get("sec-fetch-site") || "").toLowerCase();
+      const origin = request.headers.get("origin");
+      if (!origin || (site !== "same-origin" && site !== "none")) return origins;
+      try {
+        const url = new URL(origin);
+        if (url.protocol === "https:" || url.protocol === "http:") origins.push(url.origin);
+      } catch {
+        return origins;
+      }
+      return origins;
     },
     advanced: { trustedProxyHeaders: true },
     databaseHooks: {

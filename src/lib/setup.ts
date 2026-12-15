@@ -101,33 +101,29 @@ create table if not exists brand_settings (
   phone_tel text not null,
   updated_at timestamptz not null default now()
 );
+create table if not exists lookup_attempts (
+  bucket text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists lookup_attempts_bucket_idx on lookup_attempts (bucket, created_at);
+create table if not exists tracking_lookups (
+  carrier text not null,
+  tracking_number text not null,
+  expected_delivery text,
+  detail text,
+  fetched_at timestamptz not null default now(),
+  primary key (carrier, tracking_number)
+);
+create table if not exists stripe_events (
+  id text primary key,
+  received_at timestamptz not null default now()
+);
 `;
 
 const OWNERS = [
   { email: "lfdiaz@smart-products.co", name: "Luis F Diaz" },
   { email: "online@smart-products.co", name: "MisslimBra" },
 ];
-
-async function resetAppTablesIfNeeded() {
-  const pool = getPool();
-  const columns = await pool.query(
-    `select column_name from information_schema.columns where table_name = 'orders' and column_name = 'brand'`,
-  );
-  const legacy = await pool.query(`select to_regclass('public.return_requests') as name`);
-  if (columns.rowCount === 0 || legacy.rows[0]?.name) {
-    await pool.query(`
-      drop table if exists request_events cascade;
-      drop table if exists return_requests cascade;
-      drop table if exists order_phone_keys cascade;
-      drop table if exists rate_events cascade;
-      drop table if exists card_alerts cascade;
-      drop table if exists exchanges cascade;
-      drop table if exists order_items cascade;
-      drop table if exists orders cascade;
-      drop table if exists settings cascade;
-    `);
-  }
-}
 
 async function seedSettings() {
   const pool = getPool();
@@ -260,7 +256,6 @@ export function ensureReady() {
 
 async function run() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
-  await resetAppTablesIfNeeded();
   await getPool().query(SCHEMA);
   await getPool().query(`alter table orders add column if not exists order_date date`);
   await getPool().query(`

@@ -113,15 +113,66 @@ export function trackingConfigured() {
   return trackers.some((tracker) => tracker.enabled());
 }
 
+const FRESH_MS = 6 * 60 * 60 * 1000;
+const inflight = new Map<string, Promise<LiveTrack | null>>();
+
 export async function liveTracking(carrier: string, tracking: string): Promise<LiveTrack | null> {
+  if (!carrier || !tracking || !trackingConfigured()) return null;
+  const key = `${carrier}\n${tracking}`;
+  const pending = inflight.get(key);
+  if (pending) return pending;
+  const work = lookupCached(carrier, tracking).finally(() => inflight.delete(key));
+  inflight.set(key, work);
+  return work;
+}
+
+async function lookupCached(carrier: string, tracking: string): Promise<LiveTrack | null> {
+  const cached = await readCache(carrier, tracking);
+  if (cached !== undefined) return cached;
+  let found: LiveTrack | null = null;
   for (const tracker of trackers) {
     if (!tracker.enabled()) continue;
     try {
       const result = await tracker.lookup(carrier, tracking);
-      if (result?.expectedDelivery || result?.detail) return result;
+      if (result?.expectedDelivery || result?.detail) {
+        found = result;
+        break;
+      }
     } catch {
       continue;
     }
   }
-  return null;
+  await writeCache(carrier, tracking, found);
+  return found;
+}
+
+async function readCache(carrier: string, tracking: string): Promise<LiveTrack | null | undefined> {
+  try {
+    const { getPool } = await import("./db");
+    const rows = await getPool().query<{ expected_delivery: string | null; detail: string | null; fetched_at: Date }>(
+      `select expected_delivery, detail, fetched_at from tracking_lookups where carrier = $1 and tracking_number = $2`,
+      [carrier, tracking],
+    );
+    const row = rows.rows[0];
+    if (!row) return undefined;
+    if (Date.now() - new Date(row.fetched_at).getTime() > FRESH_MS) return undefined;
+    if (!row.expected_delivery && !row.detail) return null;
+    return { expectedDelivery: row.expected_delivery || undefined, detail: row.detail || undefined };
+  } catch {
+    return undefined;
+  }
+}
+
+async function writeCache(carrier: string, tracking: string, value: LiveTrack | null) {
+  try {
+    const { getPool } = await import("./db");
+    await getPool().query(
+      `insert into tracking_lookups (carrier, tracking_number, expected_delivery, detail, fetched_at)
+       values ($1,$2,$3,$4,now())
+       on conflict (carrier, tracking_number) do update set expected_delivery = excluded.expected_delivery, detail = excluded.detail, fetched_at = now()`,
+      [carrier, tracking, value?.expectedDelivery ?? null, value?.detail ?? null],
+    );
+  } catch {
+    return;
+  }
 }

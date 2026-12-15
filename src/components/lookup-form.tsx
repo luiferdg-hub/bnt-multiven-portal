@@ -67,6 +67,7 @@ export function LookupForm({
       setError(copy.needZip);
       return;
     }
+    if (body.error === "slow") return setError(copy.slow);
     if (body.error === "phone") return setError(copy.phoneShort);
     if (body.error === "zip") return setError(copy.zipBad);
     if (body.error || !body.orders?.length) return setError(copy.notFound);

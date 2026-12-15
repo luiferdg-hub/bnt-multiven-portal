@@ -10,7 +10,7 @@ export function getPool() {
     pool = new Pool({
       connectionString,
       max: 3,
-      ssl: local ? undefined : { rejectUnauthorized: false },
+      ssl: local ? undefined : { rejectUnauthorized: true },
     });
   }
   return pool;

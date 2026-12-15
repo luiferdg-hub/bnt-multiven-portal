@@ -28,7 +28,7 @@ const imported = await fetch(`${base}/api/orders/import`, {
       nombre: "Camila",
       apellido: "Hidden",
       telefono: phone,
-      direccion: "8250 NW 27th ST #301",
+      direccion: "100 Demo Street",
       ciudad: "Doral",
       estado: "FL",
       zip: "33122",

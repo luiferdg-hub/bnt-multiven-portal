@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { mkdirSync, readFileSync } from "node:fs";
+import pg from "pg";
 
 const base = process.env.BASE_URL || "http://127.0.0.1:3002";
 const env = Object.fromEntries(
@@ -8,16 +9,27 @@ const env = Object.fromEntries(
     return [line.slice(0, index), line.slice(index + 1)];
   }),
 );
-const tokens = {
-  bntTransit: "bQqpLCQK5qjIBdL7C5PtewJpJc1ptx3d",
-  bntDelay: "1GUCfEqQRMJEcKjd3zHSehWNhTU-O-DN",
-  bntDelivered: "dare4Kp5QuYYRuJNQHcYfzjCrEHhJQLS",
-  bntCod: "qYN9eJMz-HNMAKHykgWTtyehSVKFJW52",
-  mvTransit: "Tq_pyRh_eyMXr0GlFLlBnz1sLuU7d-MQ",
-  mvDelay: "JflFbQjf-0IoHNkpX53QOuILf93hiSND",
-  mvDelivered: "uQQTXmabMt9iJOC7SA-IV3HHzzfTML2S",
-  mvCod: "Ty5ZY7AKurDua0d2jrLIP6wP6zAfESDU",
+const orderNumbers = {
+  bntTransit: "DEMO-BNT-CAMINO",
+  bntDelay: "DEMO-BNT-DEMORA",
+  bntDelivered: "DEMO-BNT-ENTREGADA",
+  bntCod: "DEMO-BNT-COD",
+  mvTransit: "DEMO-MV-CAMINO",
+  mvDelay: "DEMO-MV-DEMORA",
+  mvDelivered: "DEMO-MV-ENTREGADA",
+  mvCod: "DEMO-MV-COD",
 };
+const databaseUrl = process.env.DATABASE_URL || env.DATABASE_URL;
+if (!databaseUrl) throw new Error("DATABASE_URL is required");
+const pool = new pg.Pool({ connectionString: databaseUrl });
+const found = await pool.query("select order_number, token from orders where order_number = any($1::text[])", [Object.values(orderNumbers)]);
+await pool.end();
+const byNumber = Object.fromEntries(found.rows.map((row) => [row.order_number, row.token]));
+const tokens = Object.fromEntries(Object.entries(orderNumbers).map(([key, orderNumber]) => {
+  const token = byNumber[orderNumber];
+  if (!token) throw new Error(`Missing demo order ${orderNumber}`);
+  return [key, token];
+}));
 mkdirSync("/opt/cursor/artifacts", { recursive: true });
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });

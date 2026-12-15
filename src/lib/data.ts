@@ -420,6 +420,7 @@ export async function markCardPaid(input: { brand: string; orderNumber: string; 
   );
   const order = rows.rows[0];
   if (!order) return null;
+  if (order.card_paid && order.stripe_session_id === input.sessionId) return order;
   await getPool().query(
     `update orders set card_paid=true, stripe_session_id=$2, stripe_url=coalesce(stripe_url,$3), card_paid_at=now(), updated_at=now() where id=$1`,
     [order.id, input.sessionId, input.url],
@@ -439,6 +440,12 @@ export async function markCardPaid(input: { brand: string; orderNumber: string; 
     [newId("pay"), order.id, input.amount, order.stripe_url || input.url, order.status_raw || order.status, order.tracking_number, slack],
   );
   return order;
+}
+
+export async function claimStripeEvent(id: string) {
+  await ensureReady();
+  const inserted = await getPool().query(`insert into stripe_events (id) values ($1) on conflict do nothing returning id`, [id]);
+  return (inserted.rowCount ?? 0) > 0;
 }
 
 export async function saveStripeSession(orderId: string, sessionId: string, url: string) {
@@ -495,8 +502,9 @@ export async function exportRows(origin: string) {
 }
 
 function csvSafe(value: string) {
-  if (/[",\n]/.test(value) || /^[=+\-@]/.test(value)) return `"${value.replaceAll('"', '""')}"`;
-  return value;
+  const cell = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  if (/[",\n]/.test(cell) || cell !== value) return `"${cell.replaceAll('"', '""')}"`;
+  return cell;
 }
 
 export async function getAgent(email: string) {

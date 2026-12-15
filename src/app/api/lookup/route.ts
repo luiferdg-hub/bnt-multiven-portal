@@ -2,14 +2,19 @@ import { itemsFor, lookupOrders } from "@/lib/data";
 import { isBrand } from "@/lib/brands";
 import { formatDate, maskOrderNumber, timelineStep } from "@/lib/domain";
 import { parseLang, t } from "@/lib/i18n";
+import { allowLookup } from "@/lib/rate";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const brand = String(body?.brand || "");
+  const phone = String(body?.phone || "");
+  if (!(await allowLookup(request, `${brand}:${phone}`))) {
+    return Response.json({ error: "slow" }, { status: 429 });
+  }
   if (!isBrand(brand)) return Response.json({ error: "brand" }, { status: 400 });
   const result = await lookupOrders({
     brand,
-    phone: String(body?.phone || ""),
+    phone,
     zip: String(body?.zip || ""),
   });
   if ("needsZip" in result && result.needsZip) return Response.json({ needsZip: true });
