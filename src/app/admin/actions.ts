@@ -68,12 +68,12 @@ export async function addAgentAction(formData: FormData) {
   redirect("/admin/agents");
 }
 
-export async function inviteAgentAction(formData: FormData) {
+export async function issueInviteAction(_previous: { ok: true; email: string; code: string } | { ok: false } | null, formData: FormData) {
   const actor = await requireOwner();
   const email = String(formData.get("email") || "");
   const code = await issueInvite(email, actor.email);
-  if (!code) redirect("/admin/agents");
-  redirect(`/admin/agents?for=${encodeURIComponent(email)}&code=${encodeURIComponent(code)}`);
+  if (!code) return { ok: false as const };
+  return { ok: true as const, email, code };
 }
 
 export async function removeAgentAction(formData: FormData) {
