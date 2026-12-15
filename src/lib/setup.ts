@@ -1,7 +1,7 @@
 import { getMigrations } from "better-auth/db/migration";
 import { BRANDS, DEFAULT_SIZES, PLACEHOLDER_ADDRESS, PLACEHOLDER_HOW, PLACEHOLDER_POLICY, PLACEHOLDER_SIZING, PLACEHOLDER_TIMELINE, type BrandId } from "./brands";
 import { getPool } from "./db";
-import { deliveryWindow, newId, newToken, parsePhone } from "./domain";
+import { estimateFromShipDate, newId, newToken, parsePhone } from "./domain";
 import { getAuth, getAuthOptions } from "./auth";
 
 const SCHEMA = `
@@ -179,7 +179,7 @@ async function seedDemo() {
   ];
   for (const sample of samples) {
     const phone = parsePhone(sample.phone);
-    const window = sample.ship ? deliveryWindow(sample.ship, sample.carrier) : null;
+    const expected = sample.ship ? estimateFromShipDate(sample.ship) : null;
     const id = newId("ord");
     await pool.query(
       `insert into orders (
@@ -208,7 +208,7 @@ async function seedDemo() {
         sample.ship ?? null,
         sample.carrier ?? null,
         sample.tracking ?? null,
-        sample.delay ? "2026-12-28" : window?.to ?? null,
+        sample.delay ? "2026-12-28" : expected,
         sample.delay ?? null,
         sample.delay ? "2026-12-22" : null,
         sample.delay ? "2026-12-28" : null,
@@ -258,6 +258,7 @@ async function run() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
   await getPool().query(SCHEMA);
   await getPool().query(`alter table orders add column if not exists order_date date`);
+  await getPool().query(`alter table orders add column if not exists delivered_date date`);
   await getPool().query(`
     update orders set order_date = '2026-11-20' where order_number = 'DEMO-BNT-ENTREGADA';
     update orders set order_date = '2026-12-08' where order_number = 'DEMO-BNT-CAMINO';

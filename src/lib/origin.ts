@@ -1,3 +1,5 @@
+export const PUBLIC_APP_ORIGIN = "https://order-tracking.apps.grok.bot";
+
 type HeaderSource = { get(name: string): string | null };
 
 export function publicOrigin(headers: HeaderSource, requestUrl?: string) {

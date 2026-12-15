@@ -74,8 +74,9 @@ const usps: Tracker = {
       headers: { Authorization: `Bearer ${token.access_token}` },
     });
     if (!track.ok) return null;
-    const body = (await track.json()) as { expectedDeliveryDate?: string; status?: string; statusCategory?: string };
-    return { expectedDelivery: body.expectedDeliveryDate?.slice(0, 10), detail: body.statusCategory || body.status };
+    const body = (await track.json()) as { expectedDeliveryDate?: string; predictedDeliveryDate?: string; status?: string; statusCategory?: string };
+    const expected = body.expectedDeliveryDate || body.predictedDeliveryDate;
+    return { expectedDelivery: expected?.slice(0, 10), detail: body.statusCategory || body.status };
   },
 };
 
@@ -100,9 +101,11 @@ const ups: Tracker = {
     });
     if (!track.ok) return null;
     const body = (await track.json()) as {
-      trackResponse?: { shipment?: { package?: { deliveryDate?: { date?: string }[] }[] }[] };
+      trackResponse?: { shipment?: { package?: { deliveryDate?: { type?: string; date?: string }[] }[] }[] };
     };
-    const date = body.trackResponse?.shipment?.[0]?.package?.[0]?.deliveryDate?.[0]?.date;
+    const dates = body.trackResponse?.shipment?.[0]?.package?.[0]?.deliveryDate ?? [];
+    const chosen = dates.find((item) => item.type === "SDD" || item.type === "RDD") || dates.find((item) => item.type !== "DEL");
+    const date = chosen?.date;
     return { expectedDelivery: date && date.length === 8 ? `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}` : undefined };
   },
 };

@@ -3,7 +3,7 @@ import { StatusTimeline } from "@/components/timeline";
 import { BrandLogo } from "@/components/logos";
 import { LangToggle } from "@/components/lang-toggle";
 import type { BrandId } from "@/lib/brands";
-import { carrierUrl, deliveryWindow, formatDate, isMoneyOrder, timelineStep } from "@/lib/domain";
+import { carrierUrl, formatDate, isMoneyOrder, timelineStep } from "@/lib/domain";
 import type { Lang } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
 import { stripeReady } from "@/lib/stripe";
@@ -20,6 +20,7 @@ export function TrackView({
   carrier,
   trackingNumber,
   expectedDelivery,
+  deliveredDate,
   delayReason,
   delayShipDate,
   delayDeliveryDate,
@@ -39,6 +40,7 @@ export function TrackView({
   carrier: string | null;
   trackingNumber: string | null;
   expectedDelivery: string | null;
+  deliveredDate: string | null;
   delayReason: string | null;
   delayShipDate: string | null;
   delayDeliveryDate: string | null;
@@ -50,14 +52,8 @@ export function TrackView({
   const copy = t(lang);
   const step = timelineStep(status, trackingNumber);
   const link = carrierUrl(carrier, trackingNumber);
-  const estimate = shipDate && !delayDeliveryDate ? deliveryWindow(shipDate, carrier) : null;
-  const eta = delayDeliveryDate
-    ? formatDate(delayDeliveryDate, lang)
-    : expectedDelivery
-      ? formatDate(expectedDelivery, lang)
-      : estimate
-        ? `${formatDate(estimate.from, lang)} – ${formatDate(estimate.to, lang)}`
-        : "";
+  const delivered = status === "entregada" || Boolean(deliveredDate);
+  const eta = delivered || !expectedDelivery ? "" : formatDate(expectedDelivery, lang);
   const delayed = Boolean(delayReason) && !trackingNumber;
   return (
     <div data-brand={brand}>
@@ -81,6 +77,7 @@ export function TrackView({
             <span className="font-bold">{copy.tracking}: </span>
             {trackingNumber ? (link ? <a className="underline" href={link}>{trackingNumber}</a> : trackingNumber) : copy.noTrack}
           </p>
+          {delivered ? <p className="font-bold">{copy.timeline[3]}{deliveredDate ? ` · ${formatDate(deliveredDate, lang)}` : ""}</p> : null}
           {eta ? <p><span className="font-bold">{copy.eta}: </span>{eta}</p> : null}
           {trackingNumber && link ? <a className="btn mt-2" href={link}>{copy.track}</a> : null}
         </section>

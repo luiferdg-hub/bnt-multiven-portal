@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import { io } from "next/cache";
 import { listOrders } from "@/lib/data";
 import { requireAgent } from "@/lib/guard";
-import { headers } from "next/headers";
-import { publicOrigin } from "@/lib/origin";
+import { PUBLIC_APP_ORIGIN } from "@/lib/origin";
 
 export const instant = false;
 
@@ -14,7 +13,7 @@ export default function Page() {
 async function Orders() {
   await io();
   await requireAgent();
-  const origin = publicOrigin(await headers());
+  const origin = PUBLIC_APP_ORIGIN;
   const rows = await listOrders({});
   return (
     <main>

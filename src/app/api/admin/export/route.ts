@@ -1,10 +1,10 @@
 import { exportRows } from "@/lib/data";
 import { currentAgent } from "@/lib/guard";
-import { publicOrigin } from "@/lib/origin";
+import { PUBLIC_APP_ORIGIN } from "@/lib/origin";
 
 export async function GET(request: Request) {
   if (!(await currentAgent())) return new Response("Unauthorized", { status: 401 });
-  const origin = publicOrigin(request.headers, request.url);
+  const origin = PUBLIC_APP_ORIGIN;
   const csv = await exportRows(origin);
   return new Response(csv, {
     headers: {

@@ -1,4 +1,4 @@
-import { deliveryWindow, draftsFromRecords, headerSuggestions, isUnshipped, newId, newToken, parsePhone, recordsFromTable, type OrderDraft, type OrderField, zipsMatch } from "./domain";
+import { draftsFromRecords, estimateFromShipDate, headerSuggestions, isUnshipped, newId, newToken, parsePhone, recordsFromTable, type OrderDraft, type OrderField, zipsMatch } from "./domain";
 import { getPool } from "./db";
 import { ensureReady } from "./setup";
 import { notifyCardPayment } from "./notify";
@@ -33,6 +33,7 @@ export type OrderRow = {
   grupo: string | null;
   user_grupo: string | null;
   expected_delivery: string | null;
+  delivered_date: string | null;
   delay_reason: string | null;
   delay_ship_date: string | null;
   delay_delivery_date: string | null;
@@ -47,7 +48,7 @@ export type ItemRow = { id: string; order_id: string; sku: string | null; name: 
 
 const ORDER_COLUMNS = `id, brand, order_number, token, customer_name, phone_display, phone_digits, phone_area, phone_last4, phone_masked,
   address, city, state, zip, zip4, payment, cod_amount, amount, status, status_raw, order_date::text, ship_date::text, carrier, tracking_number, tracking_cod,
-  skybill, grupo, user_grupo, expected_delivery::text, delay_reason, delay_ship_date::text, delay_delivery_date::text, card_paid,
+  skybill, grupo, user_grupo, expected_delivery::text, delivered_date::text, delay_reason, delay_ship_date::text, delay_delivery_date::text, card_paid,
   stripe_session_id, stripe_url, demo, created_at::text`;
 
 export async function getOrderByToken(token: string) {
@@ -115,22 +116,24 @@ export async function importDrafts(brand: string, drafts: OrderDraft[]) {
       const current = existing.rows[0];
       const phone = phoneColumns(draft.phone);
       const shipped = Boolean(draft.tracking?.trim());
-      const window = draft.shipDate ? deliveryWindow(draft.shipDate, draft.carrier) : null;
+      const delivered = Boolean(draft.deliveredDate) && draft.status !== "cancelada" && draft.status !== "retornada";
+      const status = delivered ? "entregada" : (draft.status ?? "ingresada");
+      const expected = draft.shipDate ? estimateFromShipDate(draft.shipDate) : null;
       if (!current) {
         const id = newId("ord");
         await client.query(
           `insert into orders (
             id, brand, order_number, token, customer_name, phone_display, phone_digits, phone_area, phone_last4, phone_masked,
             address, city, state, zip, zip4, payment, cod_amount, amount, status, status_raw, order_date, ship_date, carrier,
-            tracking_number, tracking_cod, skybill, grupo, user_grupo, expected_delivery
-          ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)`,
+            tracking_number, tracking_cod, skybill, grupo, user_grupo, expected_delivery, delivered_date
+          ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)`,
           [
             id, brand, draft.orderNumber, newToken(), draft.customerName ?? null,
             phone?.phone_display ?? null, phone?.phone_digits ?? null, phone?.phone_area ?? null, phone?.phone_last4 ?? null, phone?.phone_masked ?? false,
             draft.address ?? null, draft.city ?? null, draft.state ?? null, draft.zip ?? null, draft.zip4 ?? null,
-            draft.payment ?? null, draft.codAmount ?? null, draft.amount ?? null, draft.status ?? "ingresada", draft.statusRaw ?? null,
+            draft.payment ?? null, draft.codAmount ?? null, draft.amount ?? null, status, draft.statusRaw ?? null,
             draft.orderDate ?? null, draft.shipDate ?? null, draft.carrier ?? null, draft.tracking ?? null, draft.trackingCod ?? null, draft.skybill ?? null,
-            draft.grupo ?? null, draft.userGrupo ?? null, window?.to ?? null,
+            draft.grupo ?? null, draft.userGrupo ?? null, expected, draft.deliveredDate ?? null,
           ],
         );
         for (const item of draft.items) {
@@ -166,7 +169,7 @@ export async function importDrafts(brand: string, drafts: OrderDraft[]) {
       set("payment", draft.payment);
       set("cod_amount", draft.codAmount);
       set("amount", draft.amount);
-      set("status", draft.status);
+      set("status", delivered ? "entregada" : draft.status);
       set("status_raw", draft.statusRaw);
       set("order_date", draft.orderDate);
       set("ship_date", draft.shipDate);
@@ -176,8 +179,9 @@ export async function importDrafts(brand: string, drafts: OrderDraft[]) {
       set("skybill", draft.skybill);
       set("grupo", draft.grupo);
       set("user_grupo", draft.userGrupo);
-      if (window && !current.delay_reason) set("expected_delivery", window.to);
-      if (shipped) {
+      if (draft.deliveredDate) set("delivered_date", draft.deliveredDate);
+      if (expected && !current.delay_reason) set("expected_delivery", expected);
+      if (shipped || delivered) {
         sets.push("delay_reason = null", "delay_ship_date = null", "delay_delivery_date = null");
       }
       if (sets.length) {
@@ -238,7 +242,7 @@ export async function importJsonOrders(brand: string, value: unknown) {
 function headerField(key: string): OrderField | null {
   const known: OrderField[] = [
     "orderNumber", "status", "orderDate", "shipDate", "customerName", "address", "zip", "zip4", "city", "state", "amount",
-    "codAmount", "payment", "carrier", "tracking", "trackingCod", "skybill", "grupo", "userGrupo", "product", "sku", "size", "quantity", "phone",
+    "codAmount", "payment", "carrier", "tracking", "trackingCod", "skybill", "grupo", "userGrupo", "product", "sku", "size", "quantity", "phone", "realDelivery",
   ];
   if (known.includes(key as OrderField)) return key as OrderField;
   return headerSuggestions(key)[0]?.field ?? null;
@@ -258,6 +262,7 @@ export async function publicOrder(order: OrderRow) {
     carrier: order.carrier,
     trackingNumber: order.tracking_number,
     expectedDelivery: order.delay_delivery_date || order.expected_delivery,
+    deliveredDate: order.delivered_date,
     delayReason: order.delay_reason,
     delayShipDate: order.delay_ship_date,
     delayDeliveryDate: order.delay_delivery_date,
@@ -343,12 +348,8 @@ export async function productChoices(brand: string) {
 
 export async function bulkDelay(input: { brand: string; product: string; sku?: string; reason: string; shipDate: string; from?: string; to?: string }) {
   await ensureReady();
-  const carrierRows = await getPool().query<{ carrier: string | null }>(
-    `select carrier from orders where brand = $1 and carrier is not null limit 1`,
-    [input.brand],
-  );
-  const delivery = deliveryWindow(input.shipDate, carrierRows.rows[0]?.carrier || "USPS");
-  const params: unknown[] = [input.reason, input.shipDate, delivery.to, input.brand, input.product];
+  const delivery = estimateFromShipDate(input.shipDate);
+  const params: unknown[] = [input.reason, input.shipDate, delivery, input.brand, input.product];
   let extra = "";
   if (input.sku) {
     params.push(input.sku);
@@ -373,10 +374,10 @@ export async function bulkDelay(input: { brand: string; product: string; sku?: s
 
 export async function setOrderDelay(id: string, reason: string, shipDate: string, carrier: string | null) {
   await ensureReady();
-  const delivery = deliveryWindow(shipDate, carrier || "USPS");
+  const delivery = estimateFromShipDate(shipDate);
   await getPool().query(
     `update orders set delay_reason=$2, delay_ship_date=$3, delay_delivery_date=$4, expected_delivery=$4, updated_at=now() where id=$1`,
-    [id, reason, shipDate, delivery.to],
+    [id, reason, shipDate, delivery],
   );
 }
 

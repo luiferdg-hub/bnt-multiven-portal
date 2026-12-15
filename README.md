@@ -28,7 +28,7 @@ COD orders whose payment is Money Order show **Paga con tarjeta** only when `STR
 
 ## Delays
 
-Admin → Demoras. Pick a brand and a product (optional SKU and date range). Set a reason and a new ship date. Every unshipped order that contains that product is updated. The new delivery date is estimated from the ship date (USPS, UPS, UPS GROUND, and DELIVERY CAROL use 3–5 business days). A delay is cleared when an import adds a tracking number.
+Admin → Demoras. Pick a brand and a product (optional SKU and date range). Set a reason and a new ship date. Every unshipped order that contains that product is updated. The new delivery date is the ship date plus 4 business days. On the customer page, a carrier tracking estimate overrides that, and a delivered order is shown as delivered. A delay is cleared when an import adds a tracking number.
 
 ## Import API
 

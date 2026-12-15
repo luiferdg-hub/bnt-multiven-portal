@@ -147,10 +147,14 @@ export function addBusinessDays(iso: string, days: number) {
   return date.toISOString().slice(0, 10);
 }
 
+export function estimateFromShipDate(shipDate: string) {
+  return addBusinessDays(shipDate, 4);
+}
+
 export function deliveryWindow(shipDate: string, carrier: string | null | undefined) {
   const name = fold(carrier || "");
-  const span = /usps|ups|delivery carol|carol/.test(name) ? [3, 5] : [4, 7];
-  return { from: addBusinessDays(shipDate, span[0]), to: addBusinessDays(shipDate, span[1]) };
+  const span = /usps|ups|delivery carol|carol/.test(name) ? [3, 4] : [4, 4];
+  return { from: addBusinessDays(shipDate, span[0]), to: estimateFromShipDate(shipDate) };
 }
 
 export function formatDate(iso: string | null | undefined, lang: "es" | "en") {
@@ -267,7 +271,8 @@ export type OrderField =
   | "sku"
   | "size"
   | "quantity"
-  | "phone";
+  | "phone"
+  | "realDelivery";
 
 export const ORDER_FIELDS: OrderField[] = [
   "orderNumber",
@@ -294,6 +299,7 @@ export const ORDER_FIELDS: OrderField[] = [
   "size",
   "quantity",
   "phone",
+  "realDelivery",
 ];
 
 const HEADER_RULES: { field: OrderField; score: number; match: (header: string) => boolean }[] = [
@@ -321,6 +327,7 @@ const HEADER_RULES: { field: OrderField; score: number; match: (header: string) 
   { field: "size", score: 80, match: (h) => /^talla$|^size$/.test(h) },
   { field: "quantity", score: 70, match: (h) => /cantidad|quantity|^qty$/.test(h) },
   { field: "phone", score: 90, match: (h) => /telefono|phone|celular/.test(h) },
+  { field: "realDelivery", score: 95, match: (h) => /realdelivery|real delivery|fecha de entrega|fecha real|fecha entregada|delivered date/.test(h) },
 ];
 
 export function headerSuggestions(header: string) {
@@ -366,6 +373,7 @@ export type OrderDraft = {
   grupo?: string;
   userGrupo?: string;
   phone?: string;
+  deliveredDate?: string | null;
   items: ItemDraft[];
 };
 
@@ -403,6 +411,7 @@ export function draftFromRecord(record: Record<string, string>): { orderNumber: 
       grupo: cell(record, "grupo"),
       userGrupo: cell(record, "userGrupo"),
       phone: cell(record, "phone"),
+      deliveredDate: parseDate(cell(record, "realDelivery")),
     },
     item: product
       ? { sku: cell(record, "sku"), name: product, size: cell(record, "size"), quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1 }
