@@ -62,7 +62,7 @@ The response is `{ brand, orderNumber, token, url }`. Admin → Pedidos and the 
 
 ## Admin
 
-Sign in at `/admin/login`. Owners: `lfdiaz@smart-products.co` and `online@smart-products.co`. The password is `ADMIN_SEED_PASSWORD`, used only when those accounts do not exist yet. New agents are added under Agentes and then choose **Create your password**.
+Sign in at `/admin/login`. Owner accounts are created on first boot from `ADMIN_SEED_PASSWORD`. An owner adds a new agent under Agentes, then generates a one-time code for that email. The agent opens **Create your password**, enters the code, and chooses a password. The code works once and expires after 48 hours. Owner accounts cannot be created from that page.
 
 Queues: cambios, pagos con tarjeta, demoras. Settings are per brand (return address, policy, FAQ, phone, sizes). **Borrar pedidos demo** removes the seeded DEMO orders.
 

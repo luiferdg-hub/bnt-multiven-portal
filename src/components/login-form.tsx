@@ -12,6 +12,7 @@ export function LoginForm() {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [error, setError] = useState(params.get("error") === "not-allowed" ? "Could not create an account for that email." : "");
   const [pending, setPending] = useState(false);
 
@@ -19,11 +20,24 @@ export function LoginForm() {
     event.preventDefault();
     setPending(true);
     setError("");
-    const result = mode === "in"
-      ? await authClient.signIn.email({ email, password, callbackURL: callback })
-      : await authClient.signUp.email({ email, password, name: email, callbackURL: callback });
+    if (mode === "in") {
+      const result = await authClient.signIn.email({ email, password, callbackURL: callback });
+      setPending(false);
+      if (result.error) setError(result.error.message || "Sign-in failed.");
+      return;
+    }
+    const response = await fetch("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ email, password, name: email, inviteCode: code, callbackURL: callback }),
+    });
     setPending(false);
-    if (result.error) setError(result.error.message || "Sign-in failed.");
+    if (!response.ok) {
+      setError("Could not create an account for that email.");
+      return;
+    }
+    window.location.assign(callback);
   }
 
   return (
@@ -39,6 +53,12 @@ export function LoginForm() {
           Password
           <input className={inputClass} type="password" required minLength={10} value={password} onChange={(event) => setPassword(event.target.value)} />
         </label>
+        {mode === "up" ? (
+          <label className="text-sm font-semibold">
+            Invite code
+            <input className={inputClass} required value={code} onChange={(event) => setCode(event.target.value)} autoComplete="off" />
+          </label>
+        ) : null}
         {error ? <p role="alert" className="text-sm">{error}</p> : null}
         <button className={buttonClass} disabled={pending}>{mode === "in" ? "Sign in" : "Create password"}</button>
         <button type="button" className="text-sm underline" onClick={() => setMode(mode === "in" ? "up" : "in")}>

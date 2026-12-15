@@ -50,7 +50,7 @@ await shot("multiven-exchange.png", `/t/${tokens.mvDelivered}/exchange`, "Pregun
 await shot("multiven-cod.png", `/t/${tokens.mvCod}`, "Paga con tarjeta");
 
 await page.goto(`${base}/admin/login`, { waitUntil: "networkidle" });
-await page.getByLabel("Email").fill("lfdiaz@smart-products.co");
+await page.getByLabel("Email").fill(process.env.ADMIN_EMAIL || "");
 await page.getByLabel("Password").fill(env.ADMIN_SEED_PASSWORD);
 await page.getByRole("button", { name: "Sign in" }).click();
 await page.getByText("Colas").first().waitFor();

@@ -549,7 +549,9 @@ export async function listAgents() {
 export async function addAgent(input: { email: string; name: string; role: "owner" | "agent" }) {
   await ensureReady();
   await getPool().query(
-    `insert into agents (email, name, role) values ($1,$2,$3) on conflict (email) do update set name=excluded.name, role=excluded.role`,
+    `insert into agents (email, name, role) values ($1,$2,$3)
+     on conflict (email) do update set name = excluded.name
+     where agents.role <> 'owner'`,
     [input.email.trim().toLowerCase(), input.name.trim() || input.email, input.role],
   );
 }

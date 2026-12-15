@@ -132,7 +132,7 @@ await page.screenshot({ path: "/opt/cursor/artifacts/exchange-address.png", full
 
 await page.goto(`${base}/admin/login`, { waitUntil: "networkidle" });
 await page.waitForTimeout(800);
-await page.getByLabel("Email").fill("lfdiaz@smart-products.co");
+await page.getByLabel("Email").fill(process.env.ADMIN_EMAIL || "");
 await page.getByLabel("Password").fill(env.ADMIN_SEED_PASSWORD);
 await page.getByRole("button", { name: "Sign in" }).click();
 await page.getByText("Refunds needing a call").waitFor();

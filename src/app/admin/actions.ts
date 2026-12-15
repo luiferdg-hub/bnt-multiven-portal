@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getAuth } from "@/lib/auth";
 import { isBrand } from "@/lib/brands";
 import { addAgent, bulkDelay, deleteDemo, removeAgent, resolveAlert, saveBrandSettings, updateExchange } from "@/lib/data";
+import { issueInvite } from "@/lib/invites";
 import { requireAgent, requireOwner } from "@/lib/guard";
 
 export async function signOutAction() {
@@ -62,9 +63,17 @@ export async function addAgentAction(formData: FormData) {
   await addAgent({
     email: String(formData.get("email") || ""),
     name: String(formData.get("name") || ""),
-    role: formData.get("role") === "owner" ? "owner" : "agent",
+    role: "agent",
   });
   redirect("/admin/agents");
+}
+
+export async function inviteAgentAction(formData: FormData) {
+  const actor = await requireOwner();
+  const email = String(formData.get("email") || "");
+  const code = await issueInvite(email, actor.email);
+  if (!code) redirect("/admin/agents");
+  redirect(`/admin/agents?for=${encodeURIComponent(email)}&code=${encodeURIComponent(code)}`);
 }
 
 export async function removeAgentAction(formData: FormData) {

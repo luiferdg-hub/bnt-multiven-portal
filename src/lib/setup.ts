@@ -2,7 +2,7 @@ import { getMigrations } from "better-auth/db/migration";
 import { BRANDS, DEFAULT_SIZES, PLACEHOLDER_ADDRESS, PLACEHOLDER_HOW, PLACEHOLDER_POLICY, PLACEHOLDER_SIZING, PLACEHOLDER_TIMELINE, type BrandId } from "./brands";
 import { getPool } from "./db";
 import { estimateFromShipDate, newId, newToken, parsePhone } from "./domain";
-import { getAuth, getAuthOptions } from "./auth";
+import { getAuth, getAuthOptions, ownerSeedHeaders } from "./auth";
 
 const SCHEMA = `
 create table if not exists agents (
@@ -123,6 +123,14 @@ create table if not exists lookup_passes (
   order_id text not null references orders(id) on delete cascade,
   expires_at timestamptz not null
 );
+create table if not exists agent_invites (
+  id text primary key,
+  email text not null,
+  code_hash text not null,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_by text
+);
 `;
 
 const OWNERS = [
@@ -242,7 +250,7 @@ async function seedOwners() {
     if (existing.rowCount) continue;
     await auth.api.signUpEmail({
       body: { email: owner.email, password, name: owner.name },
-      headers: new Headers({ origin: "http://127.0.0.1:3001", host: "127.0.0.1:3001" }),
+      headers: ownerSeedHeaders(),
     });
   }
 }
