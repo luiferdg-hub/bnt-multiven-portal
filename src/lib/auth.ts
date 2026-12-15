@@ -34,7 +34,7 @@ function authOptions() {
       }
       return origins;
     },
-    advanced: { trustedProxyHeaders: true },
+    advanced: { trustedProxyHeaders: false },
     databaseHooks: {
       user: {
         create: {
@@ -45,7 +45,7 @@ function authOptions() {
             );
             if (rows.rowCount === 0) {
               throw new APIError("FORBIDDEN", {
-                message: "This email is not on the agent list.",
+                message: "Could not create an account for that email.",
               });
             }
           },

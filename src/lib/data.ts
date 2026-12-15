@@ -66,6 +66,27 @@ export async function itemsFor(orderId: string) {
   return rows.rows;
 }
 
+export async function issueLookupPass(orderId: string) {
+  await ensureReady();
+  const pass = newToken();
+  await getPool().query(`delete from lookup_passes where expires_at < now()`);
+  await getPool().query(
+    `insert into lookup_passes (id, order_id, expires_at) values ($1, $2, now() + interval '30 minutes')`,
+    [pass, orderId],
+  );
+  return pass;
+}
+
+export async function getOrderByPass(pass: string) {
+  await ensureReady();
+  const rows = await getPool().query<OrderRow>(
+    `select ${ORDER_COLUMNS} from orders
+     where id = (select order_id from lookup_passes where id = $1 and expires_at > now())`,
+    [pass],
+  );
+  return rows.rows[0] ?? null;
+}
+
 export async function lookupOrders(input: { brand: string; phone: string; zip?: string }) {
   await ensureReady();
   const phone = parsePhone(input.phone);

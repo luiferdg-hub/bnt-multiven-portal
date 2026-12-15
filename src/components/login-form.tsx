@@ -12,7 +12,7 @@ export function LoginForm() {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(params.get("error") === "not-allowed" ? "This email is not on the agent list." : "");
+  const [error, setError] = useState(params.get("error") === "not-allowed" ? "Could not create an account for that email." : "");
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: React.FormEvent) {

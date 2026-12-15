@@ -118,6 +118,11 @@ create table if not exists stripe_events (
   id text primary key,
   received_at timestamptz not null default now()
 );
+create table if not exists lookup_passes (
+  id text primary key,
+  order_id text not null references orders(id) on delete cascade,
+  expires_at timestamptz not null
+);
 `;
 
 const OWNERS = [

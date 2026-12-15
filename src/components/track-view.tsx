@@ -11,7 +11,9 @@ import { stripeReady } from "@/lib/stripe";
 export function TrackView({
   lang,
   brand,
-  token,
+  exchangeHref,
+  payToken,
+  payPass,
   firstName,
   orderNumber,
   items,
@@ -31,7 +33,9 @@ export function TrackView({
 }: {
   lang: Lang;
   brand: BrandId;
-  token: string;
+  exchangeHref: string | null;
+  payToken: string | null;
+  payPass: string | null;
   firstName: string;
   orderNumber: string;
   items: { name: string; size: string | null; quantity: number }[];
@@ -97,10 +101,10 @@ export function TrackView({
             ))}
           </ul>
         </section>
-        {status === "entregada" ? <Link className="btn" href={`/t/${token}/exchange`}>{copy.exchange}</Link> : null}
-        {isMoneyOrder(payment) && !cardPaid && stripeReady() ? (
+        {status === "entregada" && exchangeHref ? <Link className="btn" href={exchangeHref}>{copy.exchange}</Link> : null}
+        {isMoneyOrder(payment) && !cardPaid && stripeReady() && (payToken || payPass) ? (
           <form action={`/api/stripe/checkout`} method="post">
-            <input type="hidden" name="token" value={token} />
+            <input type="hidden" name={payPass ? "pass" : "token"} value={payPass || payToken || ""} />
             <button className="btn">{copy.pay}</button>
           </form>
         ) : null}

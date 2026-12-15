@@ -1,4 +1,4 @@
-import { getOrderByToken, saveStripeSession } from "@/lib/data";
+import { getOrderByPass, getOrderByToken, saveStripeSession } from "@/lib/data";
 import { isMoneyOrder, parseAmount } from "@/lib/domain";
 import { createCheckout, stripeReady } from "@/lib/stripe";
 
@@ -6,7 +6,8 @@ export async function POST(request: Request) {
   if (!stripeReady()) return Response.json({ error: "Stripe is not configured" }, { status: 404 });
   const form = await request.formData().catch(() => null);
   const token = String(form?.get("token") || "");
-  const order = token ? await getOrderByToken(token) : null;
+  const pass = String(form?.get("pass") || "");
+  const order = pass ? await getOrderByPass(pass) : token ? await getOrderByToken(token) : null;
   if (!order || order.card_paid || !isMoneyOrder(order.payment)) {
     return Response.json({ error: "This order cannot be paid by card" }, { status: 400 });
   }

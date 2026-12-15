@@ -1,4 +1,4 @@
-import { itemsFor, lookupOrders } from "@/lib/data";
+import { issueLookupPass, itemsFor, lookupOrders } from "@/lib/data";
 import { isBrand } from "@/lib/brands";
 import { formatDate, maskOrderNumber, timelineStep } from "@/lib/domain";
 import { parseLang, t } from "@/lib/i18n";
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
             : copy.timeline[3];
     const date = order.order_date || order.ship_date;
     return {
-      token: order.token,
+      pass: await issueLookupPass(order.id),
       orderNumber: maskOrderNumber(order.order_number),
       date: date ? formatDate(date, lang) : null,
       dateKind: order.order_date ? "ingreso" : order.ship_date ? "envio" : null,

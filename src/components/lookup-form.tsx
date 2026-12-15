@@ -6,7 +6,7 @@ import type { Lang } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
 
 export type OrderChoice = {
-  token: string;
+  pass: string;
   orderNumber: string;
   date: string | null;
   dateKind: "ingreso" | "envio" | null;
@@ -73,7 +73,7 @@ export function LookupForm({
     if (body.error || !body.orders?.length) return setError(copy.notFound);
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ brand, phone: nextPhone, zip: nextZip }));
     if (body.orders.length === 1 && !keepList) {
-      router.push(`/t/${body.orders[0].token}`);
+      router.push(`/l/${body.orders[0].pass}`);
       return;
     }
     setChoices(body.orders);
@@ -111,9 +111,9 @@ export function LookupForm({
           {choices.map((choice) => (
             <button
               type="button"
-              key={choice.token}
+              key={choice.pass}
               className="card flex w-full flex-col gap-2 border-2 border-[var(--color-ink)] text-left"
-              onClick={() => router.push(`/t/${choice.token}`)}
+              onClick={() => router.push(`/l/${choice.pass}`)}
             >
               <span className="flex items-center justify-between gap-3">
                 <span className="text-sm font-bold text-[var(--color-muted)]">

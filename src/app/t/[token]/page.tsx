@@ -42,7 +42,9 @@ async function Track({ params }: { params: Promise<{ token: string }> }) {
     <TrackView
       lang={lang}
       brand={order.brand}
-      token={order.token}
+      exchangeHref={order.status === "entregada" ? `/t/${order.token}/exchange` : null}
+      payToken={order.token}
+      payPass={null}
       firstName={firstName(order.customer_name)}
       orderNumber={order.order_number}
       items={items}
