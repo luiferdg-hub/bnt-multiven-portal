@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const brand = String(body?.brand || "");
   const phone = String(body?.phone || "");
-  if (!(await allowLookup(request, `${brand}:${phone}`))) {
+  if (!(await allowLookup(brand, phone))) {
     return Response.json({ error: "slow" }, { status: 429 });
   }
   if (!isBrand(brand)) return Response.json({ error: "brand" }, { status: 400 });

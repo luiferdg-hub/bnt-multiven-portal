@@ -86,6 +86,13 @@ export function phonesComparable(input: string) {
   return Boolean(phone.area && phone.last4);
 }
 
+export function lookupPhoneKey(phone: string) {
+  const parsed = parsePhone(phone);
+  if (parsed.area && parsed.last4) return `${parsed.area}${parsed.last4}`;
+  const folded = phone.trim().toLowerCase().replace(/\s+/g, "");
+  return folded.slice(0, 40) || "empty";
+}
+
 export function isMoneyOrder(payment: string | null | undefined) {
   const value = fold(payment || "");
   return value === "cod" || /money order|moneyorder|giro|contra entrega|contraentrega/.test(value);
