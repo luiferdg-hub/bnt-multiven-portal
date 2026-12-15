@@ -1,0 +1,58 @@
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { io } from "next/cache";
+import { TrackView } from "@/components/track-view";
+import { isBrand } from "@/lib/brands";
+import { currentLang } from "@/lib/cookies";
+import { getBrandSettings, getOrderByToken, itemsFor } from "@/lib/data";
+import { firstName } from "@/lib/domain";
+import { liveTracking } from "@/lib/tracking";
+
+export const instant = false;
+
+export default function Page({ params }: { params: Promise<{ token: string }> }) {
+  return (
+    <Suspense fallback={<p className="p-8">…</p>}>
+      <Track params={params} />
+    </Suspense>
+  );
+}
+
+async function Track({ params }: { params: Promise<{ token: string }> }) {
+  await io();
+  const { token } = await params;
+  const order = await getOrderByToken(token);
+  if (!order || !isBrand(order.brand)) notFound();
+  const [items, settings, lang] = await Promise.all([
+    itemsFor(order.id),
+    getBrandSettings(order.brand),
+    currentLang(),
+  ]);
+  let expected = order.delay_delivery_date || order.expected_delivery;
+  if (order.tracking_number && order.carrier && !order.delay_delivery_date) {
+    const live = await liveTracking(order.carrier, order.tracking_number);
+    if (live?.expectedDelivery) expected = live.expectedDelivery;
+  }
+  return (
+    <TrackView
+      lang={lang}
+      brand={order.brand}
+      token={order.token}
+      firstName={firstName(order.customer_name)}
+      orderNumber={order.order_number}
+      items={items}
+      status={order.status}
+      shipDate={order.ship_date}
+      carrier={order.carrier}
+      trackingNumber={order.tracking_number}
+      expectedDelivery={expected}
+      delayReason={order.delay_reason}
+      delayShipDate={order.delay_ship_date}
+      delayDeliveryDate={order.delay_delivery_date}
+      payment={order.payment}
+      cardPaid={order.card_paid}
+      phoneDisplay={settings?.phone_display || ""}
+      phoneTel={settings?.phone_tel || ""}
+    />
+  );
+}
